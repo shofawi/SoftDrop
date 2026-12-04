@@ -52,4 +52,4 @@ SoftDrop is built on open-source projects that do the heavy lifting underneath:
 
 ## License
 
-MIT. Created by [shofawi](https://github.com/shofawi/SoftDrop).
+GNU General Public License v3.0 ([LICENSE](LICENSE)). Created by [shofawi](https://github.com/shofawi/SoftDrop).

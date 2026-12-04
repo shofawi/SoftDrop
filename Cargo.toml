@@ -3,7 +3,7 @@ name = "softdrop"
 version = "0.4.0"
 edition = "2021"
 description = "Local Wi-Fi file transfer and shared clipboard with QR pairing"
-license = "MIT"
+license = "GPL-3.0-or-later"
 
 [dependencies]
 axum = { version = "0.8", features = ["ws", "multipart"] }

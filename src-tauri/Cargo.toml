@@ -3,7 +3,7 @@ name = "softdrop-app"
 version = "0.4.0"
 edition = "2021"
 description = "SoftDrop desktop and Android application"
-license = "MIT"
+license = "GPL-3.0-or-later"
 
 [lib]
 name = "softdrop_app_lib"
