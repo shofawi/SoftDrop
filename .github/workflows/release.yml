@@ -121,24 +121,47 @@ jobs:
         run: npx tauri android build --apk --target aarch64
 
       - name: Align and sign APK
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
+          ANDROID_KEY_PASS: ${{ secrets.ANDROID_KEY_PASS }}
         run: |
           mkdir -p release-assets
+          KEYSTORE_PATH="/tmp/release.jks"
+          trap 'rm -f "$KEYSTORE_PATH" release-assets/aligned.apk' EXIT
           UNSIGNED="src-tauri/gen/android/app/build/outputs/apk/universal/release/app-universal-release-unsigned.apk"
           "${ANDROID_HOME}/build-tools/35.0.0/zipalign" -f -p 4 "$UNSIGNED" release-assets/aligned.apk
-          keytool -genkeypair -v \
-            -keystore /tmp/release.jks \
-            -alias softdrop \
-            -keyalg RSA -keysize 2048 -validity 10000 \
-            -storepass softdropbuild -keypass softdropbuild \
-            -dname "CN=SoftDrop, O=shofawi, C=ID"
+
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "Signing APK with repository release keystore secret"
+            printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$KEYSTORE_PATH"
+            chmod 600 "$KEYSTORE_PATH"
+            KEY_ALIAS="${ANDROID_KEY_ALIAS:-softdrop}"
+            KS_PASS="$ANDROID_KEYSTORE_PASS"
+            K_PASS="${ANDROID_KEY_PASS:-$ANDROID_KEYSTORE_PASS}"
+          else
+            echo "::warning::ANDROID_KEYSTORE_BASE64 secret not set; falling back to ephemeral signing key."
+            KEY_ALIAS="softdrop"
+            KS_PASS="softdropbuild"
+            K_PASS="softdropbuild"
+            keytool -genkeypair -v \
+              -keystore "$KEYSTORE_PATH" \
+              -alias "$KEY_ALIAS" \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass "$KS_PASS" -keypass "$K_PASS" \
+              -dname "CN=SoftDrop, O=shofawi, C=ID"
+          fi
+
+          export KS_PASS K_PASS
           "${ANDROID_HOME}/build-tools/35.0.0/apksigner" sign \
-            --ks /tmp/release.jks \
-            --ks-key-alias softdrop \
-            --ks-pass pass:softdropbuild \
-            --key-pass pass:softdropbuild \
+            --ks "$KEYSTORE_PATH" \
+            --ks-key-alias "$KEY_ALIAS" \
+            --ks-pass "env:KS_PASS" \
+            --key-pass "env:K_PASS" \
             --out release-assets/SoftDrop-android-arm64.apk \
             release-assets/aligned.apk
-          rm -f release-assets/aligned.apk
+          "${ANDROID_HOME}/build-tools/35.0.0/apksigner" verify --verbose release-assets/SoftDrop-android-arm64.apk
 
       - name: Upload Android APK artifact
         uses: actions/upload-artifact@v7
