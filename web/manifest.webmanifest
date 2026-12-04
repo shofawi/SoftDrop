@@ -1,0 +1,17 @@
+{
+  "name": "SoftDrop",
+  "short_name": "SoftDrop",
+  "description": "Local Wi-Fi file transfer and shared clipboard",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F4F5F7",
+  "theme_color": "#0F5CF8",
+  "icons": [
+    {
+      "src": "/icon.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

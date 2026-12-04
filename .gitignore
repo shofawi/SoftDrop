@@ -1,0 +1,31 @@
+# Build artifacts and release binaries
+/target
+/src-tauri/target
+/releases
+/dist
+**/softdrop-files
+*.idsig
+*.apk
+*.aab
+*.AppImage
+*.deb
+*.rpm
+*.exe
+*.msi
+
+# Android generated native libs and Gradle caches
+src-tauri/gen/android/app/src/main/jniLibs/
+src-tauri/gen/android/app/build/
+src-tauri/gen/android/build/
+src-tauri/gen/android/.gradle/
+
+# Node and local secrets
+/node_modules
+/.local-signing
+*.jks
+*.keystore
+
+# OS and editor noise
+.DS_Store
+*.swp
+*.swo

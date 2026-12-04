@@ -1,0 +1,828 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#F4F5F7" id="theme-color-meta">
+  <title>SoftDrop</title>
+  <link rel="icon" type="image/png" href="/icon.png">
+  <link rel="apple-touch-icon" href="/icon.png">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div id="drop-overlay" class="drop-overlay" aria-hidden="true">
+    <div class="drop-overlay-inner">
+      <svg class="icon icon-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M12 16V4m0 0-4 4m4-4 4 4"/>
+        <path d="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>
+      </svg>
+      <p data-i18n="drop_overlay">Drop files to share on this network</p>
+    </div>
+  </div>
+
+  <!-- Transparent QR Camera Overlay (Android windowed scanner) -->
+  <div id="qr-scanner-overlay" class="qr-scanner-overlay" hidden>
+    <div class="qr-scanner-top">
+      <span class="qr-scanner-title" data-i18n="qr_scan_title">Scan SoftDrop QR code</span>
+    </div>
+    <div class="qr-scanner-middle">
+      <div class="qr-reticle" aria-hidden="true">
+        <span class="qr-corner qr-corner-tl"></span>
+        <span class="qr-corner qr-corner-tr"></span>
+        <span class="qr-corner qr-corner-bl"></span>
+        <span class="qr-corner qr-corner-br"></span>
+      </div>
+      <p class="qr-scanner-hint" data-i18n="qr_scan_hint">Point your camera at the QR code on the host screen</p>
+    </div>
+    <div class="qr-scanner-bottom">
+      <button type="button" id="qr-cancel-btn" class="btn qr-cancel-btn" data-i18n="cancel">Cancel</button>
+    </div>
+  </div>
+
+  <!-- Native App Role Chooser (Host vs Client) -->
+  <main id="mode-chooser" class="pair-gate" hidden>
+    <section class="pair-gate-panel mode-panel" aria-labelledby="mode-heading">
+      <div class="brand-lockup">
+        <img class="brand-mark" src="/icon.png" alt="" width="32" height="32">
+        <span class="brand-name">SoftDrop</span>
+      </div>
+
+      <h1 id="mode-heading" data-i18n="choose_mode">Choose a mode</h1>
+      <p class="muted" data-i18n="choose_mode_desc">Start a host on this device or connect to another device on the same network.</p>
+
+      <div id="mode-alert" class="inline-alert" role="alert" hidden></div>
+
+      <div id="mode-net-banner" class="net-warning-card" hidden>
+        <p data-i18n="net_off_desc">Wi-Fi and Hotspot are both off. Turn one on to share files nearby.</p>
+        <div class="net-warning-actions">
+          <button type="button" id="mode-open-wifi-btn" class="btn btn-primary btn-xs" data-i18n="open_wifi">Turn on Wi-Fi</button>
+          <button type="button" id="mode-open-hotspot-btn" class="btn btn-xs" data-i18n="open_hotspot">Hotspot</button>
+        </div>
+      </div>
+
+      <div class="mode-actions">
+        <button type="button" id="start-host-btn" class="mode-option">
+          <span class="mode-option-icon">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="3" width="7" height="7" rx="1"/>
+              <rect x="14" y="3" width="7" height="7" rx="1"/>
+              <rect x="3" y="14" width="7" height="7" rx="1"/>
+              <path d="M14 14h3v3h-3zm4 4h3v3h-3zm-4 3h2"/>
+            </svg>
+          </span>
+          <span class="mode-option-copy">
+            <strong data-i18n="start_host">Start as Host</strong>
+            <span class="muted" data-i18n="start_host_desc">Run SoftDrop on this device and show a QR code for others to join.</span>
+          </span>
+        </button>
+
+        <button type="button" id="scan-qr-btn" class="mode-option" hidden>
+          <span class="mode-option-icon">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M3 7V5a2 2 0 0 1 2-2h2m10 0h2a2 2 0 0 1 2 2v2m0 10v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/>
+              <line x1="7" y1="12" x2="17" y2="12"/>
+            </svg>
+          </span>
+          <span class="mode-option-copy">
+            <strong data-i18n="scan_qr">Scan QR code</strong>
+            <span class="muted" data-i18n="scan_qr_desc">Point your camera at the QR code on your computer to connect immediately.</span>
+          </span>
+        </button>
+
+        <button type="button" id="show-client-btn" class="mode-option">
+          <span class="mode-option-icon">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M5 12h14m-5-5 5 5-5 5"/>
+            </svg>
+          </span>
+          <span class="mode-option-copy">
+            <strong data-i18n="connect_pin">Connect with address and PIN</strong>
+            <span class="muted" data-i18n="connect_pin_desc">Join a laptop or phone by typing its address and 6-digit code.</span>
+          </span>
+        </button>
+      </div>
+
+      <form id="native-client-form" class="pin-form native-client-form" hidden novalidate>
+        <div class="mode-divider"></div>
+
+        <label class="field">
+          <span data-i18n="host_addr_label">Host address or QR link</span>
+          <input
+            id="native-host-input"
+            type="text"
+            placeholder="192.168.1.17:5331"
+            autocomplete="off"
+            spellcheck="false"
+            required
+          >
+        </label>
+
+        <label class="field" id="native-pin-field">
+          <span><span data-i18n="pin_label">6-digit PIN</span> <span class="muted" data-i18n="pin_skip_hint">(skip if pasting a QR pair link)</span></span>
+          <input
+            id="native-pin-input"
+            type="text"
+            inputmode="numeric"
+            maxlength="7"
+            placeholder="000 000"
+          >
+        </label>
+
+        <button type="submit" id="native-connect-submit" class="btn btn-primary btn-block" data-i18n="connect">Connect</button>
+      </form>
+
+      <div id="nearby-hosts-block" class="nearby-block" hidden>
+        <div class="nearby-head">
+          <span class="nearby-title" data-i18n="nearby_hosts">Nearby on this Wi-Fi</span>
+          <button type="button" id="nearby-refresh-btn" class="btn btn-ghost btn-xs" data-i18n="scan_again">Scan</button>
+        </div>
+        <ul id="nearby-hosts-list" class="nearby-list"></ul>
+      </div>
+    </section>
+  </main>
+
+  <!-- Unpaired LAN screen (Browser) -->
+  <main id="pair-gate" class="pair-gate" hidden>
+    <section class="pair-gate-panel" aria-labelledby="pair-gate-heading">
+      <div class="brand-lockup">
+        <img class="brand-mark" src="/icon.png" alt="" width="32" height="32">
+        <span class="brand-name">SoftDrop</span>
+      </div>
+
+      <h1 id="pair-gate-heading" data-i18n="pair_this_device">Pair this device</h1>
+      <p class="muted" id="pair-gate-subtitle" data-i18n="pair_gate_sub">Enter the 6-digit PIN shown on the host device, or scan the QR code with your camera.</p>
+
+      <div id="pair-gate-alert" class="inline-alert" role="alert" hidden></div>
+
+      <form id="pin-form" class="pin-form" novalidate>
+        <label class="field">
+          <span data-i18n="pin_label">6-digit PIN</span>
+          <input
+            id="pin-input"
+            name="pin"
+            type="text"
+            inputmode="numeric"
+            autocomplete="one-time-code"
+            maxlength="7"
+            placeholder="000 000"
+            required
+          >
+        </label>
+
+        <label class="field">
+          <span><span data-i18n="device_name">Device name</span> <span class="muted" data-i18n="optional">(optional)</span></span>
+          <input
+            id="pin-device-name"
+            name="device_name"
+            type="text"
+            maxlength="48"
+            placeholder="e.g. Pixel 8"
+            data-i18n-placeholder="device_name_ph"
+          >
+        </label>
+
+        <button type="submit" id="pin-submit" class="btn btn-primary btn-block" data-i18n="pair_device">Pair device</button>
+      </form>
+    </section>
+  </main>
+
+  <!-- Main authenticated workbench -->
+  <div id="app-shell" class="app-shell" hidden>
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="topbar-left">
+          <div class="brand-menu-wrap">
+            <button
+              type="button"
+              id="brand-menu-btn"
+              class="brand-trigger"
+              aria-haspopup="menu"
+              aria-expanded="false"
+              aria-controls="brand-menu"
+              title="SoftDrop menu"
+            >
+              <img class="brand-mark" src="/icon.png" alt="" width="32" height="32">
+              <span class="brand-name">SoftDrop</span>
+              <svg class="brand-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="6 9 12 15 18 9"/>
+              </svg>
+            </button>
+
+            <div id="brand-menu" class="brand-menu" role="menu" hidden>
+              <button type="button" id="menu-profile-btn" class="menu-profile-item" role="menuitem">
+                <span id="menu-profile-avatar" class="avatar-circle avatar-sm" aria-hidden="true">D</span>
+                <span class="menu-profile-copy">
+                  <strong id="menu-profile-name">This device</strong>
+                  <span class="muted" data-i18n="edit_profile">Edit device profile</span>
+                </span>
+              </button>
+
+              <div class="menu-divider" role="separator"></div>
+
+              <button type="button" id="menu-settings-btn" class="menu-item" role="menuitem">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="12" cy="12" r="3"/>
+                  <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+                </svg>
+                <span data-i18n="settings">Settings</span>
+              </button>
+
+              <div class="menu-divider" role="separator"></div>
+
+              <div class="menu-lang-row">
+                <span class="menu-lang-label">
+                  <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <circle cx="12" cy="12" r="9"/>
+                    <path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>
+                  </svg>
+                  <span data-i18n="language">Language</span>
+                </span>
+                <div class="lang-seg" role="group" aria-label="Language">
+                  <button type="button" id="lang-en-btn" class="lang-btn is-selected" data-lang="en">EN</button>
+                  <button type="button" id="lang-id-btn" class="lang-btn" data-lang="id">ID</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div id="conn-status" class="status-pill" data-state="connecting" role="status" aria-live="polite">
+            <span class="status-dot" aria-hidden="true"></span>
+            <span id="conn-status-text" data-i18n="status_connecting">Connecting</span>
+          </div>
+        </div>
+
+        <div class="topbar-right">
+          <button type="button" id="desktop-pair-btn" class="btn btn-sm hide-mobile" title="Pair a device" data-i18n-title="pair_dialog_title">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="3" width="7" height="7" rx="1"/>
+              <rect x="14" y="3" width="7" height="7" rx="1"/>
+              <rect x="3" y="14" width="7" height="7" rx="1"/>
+              <path d="M14 14h3v3h-3zm4 4h3v3h-3zm-4 3h2"/>
+            </svg>
+            <span data-i18n="pair_short">Pair</span>
+          </button>
+
+          <button type="button" id="topbar-switch-mode-btn" class="mode-switch-pill" title="Switch mode" data-i18n-title="switch_mode" hidden>
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M17 3l4 4-4 4"/>
+              <path d="M3 7h18"/>
+              <path d="M7 21l-4-4 4-4"/>
+              <path d="M21 17H3"/>
+            </svg>
+            <span id="topbar-mode-label">Host</span>
+          </button>
+
+          <button type="button" id="theme-toggle" class="btn btn-icon" aria-label="Switch color theme" title="Switch color theme" data-i18n-title="switch_theme">
+            <svg id="theme-icon-sun" class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden>
+              <circle cx="12" cy="12" r="4"/>
+              <path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32 1.41-1.41"/>
+            </svg>
+            <svg id="theme-icon-moon" class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Workbench: Files + Clipboard (horizontal swipe pager on mobile) -->
+    <div id="workbench" class="workbench">
+      <!-- Primary column: Files -->
+      <section id="tab-files" class="pane pane-files is-active" aria-labelledby="files-heading">
+        <div class="pane-head">
+          <div class="pane-title-group">
+            <h1 id="files-heading" data-i18n="shared_files">Shared files</h1>
+            <span id="files-count" class="count-badge">0</span>
+          </div>
+          <div class="pane-head-actions">
+            <button type="button" id="send-folder-btn" class="btn btn-sm" hidden>
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>
+              </svg>
+              <span data-i18n="folder_btn">Folder</span>
+            </button>
+            <button type="button" id="send-apps-btn" class="btn btn-sm" hidden>
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="3" y="3" width="7" height="7" rx="1.5"/>
+                <rect x="14" y="3" width="7" height="7" rx="1.5"/>
+                <rect x="3" y="14" width="7" height="7" rx="1.5"/>
+                <rect x="14" y="14" width="7" height="7" rx="1.5"/>
+              </svg>
+              <span data-i18n="apps">Apps</span>
+            </button>
+            <button type="button" id="choose-files-btn" class="btn btn-primary btn-sm upload-trigger">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 16V4m0 0-4 4m4-4 4 4"/>
+                <path d="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>
+              </svg>
+              <span data-i18n="choose_files">Choose files</span>
+            </button>
+          </div>
+          <input id="file-input" type="file" multiple hidden>
+        </div>
+
+        <div id="dropzone" class="dropzone" role="button" tabindex="0" aria-label="Choose or drop files to upload">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+            <polyline points="14 2 14 8 20 8"/>
+            <path d="M12 18v-6m-3 3 3-3 3 3"/>
+          </svg>
+          <div class="dropzone-copy">
+            <strong data-i18n="dropzone_title">Drop files here or click to browse</strong>
+            <span class="muted" data-i18n="dropzone_sub">No size limit or compression. Paste an image with Ctrl+V to send a screenshot.</span>
+          </div>
+        </div>
+
+        <div id="upload-queue" class="upload-queue" aria-live="polite" hidden></div>
+        <div id="server-uploads" class="upload-queue" aria-live="polite" hidden></div>
+        <div id="server-downloads" class="upload-queue" aria-live="polite" hidden></div>
+
+        <div id="files-search-wrap" class="files-search-wrap" hidden>
+          <input
+            id="files-search"
+            type="search"
+            placeholder="Search shared files..."
+            data-i18n-placeholder="search_files_ph"
+            autocomplete="off"
+            spellcheck="false"
+          >
+        </div>
+
+        <div id="files-toolbar" class="files-toolbar" hidden>
+          <div id="sender-filter-bar" class="sender-filter-bar" role="tablist" aria-label="Filter by sender"></div>
+          <div class="files-toolbar-right">
+            <div class="sort-menu-wrap">
+              <button
+                type="button"
+                id="files-sort-btn"
+                class="btn btn-xs sort-trigger"
+                aria-haspopup="menu"
+                aria-expanded="false"
+                aria-controls="files-sort-menu"
+              >
+                <svg class="icon icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M3 6h18M6 12h12M10 18h4"/>
+                </svg>
+                <span id="files-sort-label" data-i18n="sort_newest">Newest</span>
+                <svg class="icon icon-xs sort-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polyline points="6 9 12 15 18 9"/>
+                </svg>
+              </button>
+              <div id="files-sort-menu" class="sort-menu" role="menu" hidden>
+                <button type="button" class="sort-option is-selected" data-sort="newest" role="menuitemradio" aria-checked="true">
+                  <span data-i18n="sort_newest">Newest</span>
+                  <svg class="sort-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+                </button>
+                <button type="button" class="sort-option" data-sort="name" role="menuitemradio" aria-checked="false">
+                  <span data-i18n="sort_name">Name</span>
+                  <svg class="sort-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+                </button>
+                <button type="button" class="sort-option" data-sort="size" role="menuitemradio" aria-checked="false">
+                  <span data-i18n="sort_size">Size</span>
+                  <svg class="sort-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+                </button>
+                <button type="button" class="sort-option" data-sort="sender" role="menuitemradio" aria-checked="false">
+                  <span data-i18n="sort_sender">Sender</span>
+                  <svg class="sort-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+                </button>
+              </div>
+            </div>
+            <button type="button" id="files-select-btn" class="btn btn-ghost btn-xs" data-i18n="select">Select</button>
+            <button type="button" id="files-clear-all-btn" class="btn btn-danger-ghost btn-xs" data-i18n="clear_all_files">Clear</button>
+          </div>
+        </div>
+
+        <div id="selection-bar" class="selection-bar" hidden>
+          <span id="selection-count" class="selection-count mono">0 selected</span>
+          <div class="selection-actions">
+            <button type="button" id="selection-select-all" class="btn btn-ghost btn-xs" data-i18n="select_all">Select all</button>
+            <button type="button" id="selection-download-btn" class="btn btn-primary btn-xs" disabled data-i18n="download">Download</button>
+            <button type="button" id="selection-remove-btn" class="btn btn-danger-ghost btn-xs" disabled data-i18n="remove">Remove</button>
+            <button type="button" id="selection-done-btn" class="btn btn-ghost btn-xs" data-i18n="done">Done</button>
+          </div>
+        </div>
+
+        <div id="files-container" class="sheet">
+          <div id="files-empty" class="empty-state">
+            <p data-i18n="files_empty_title">No files shared yet.</p>
+            <p class="muted" data-i18n="files_empty_sub">Pick files above or drop them anywhere in this window to send them over Wi-Fi.</p>
+          </div>
+          <ul id="files-list" class="item-list" hidden></ul>
+        </div>
+      </section>
+
+      <!-- Secondary column: Clipboard -->
+      <section id="tab-clipboard" class="pane pane-clipboard" aria-labelledby="clipboard-heading">
+        <div class="pane-head">
+          <div class="pane-title-group">
+            <h2 id="clipboard-heading" data-i18n="shared_clipboard">Shared clipboard</h2>
+            <span id="clips-count" class="count-badge">0</span>
+          </div>
+        </div>
+
+        <form id="clip-form" class="clip-composer">
+          <label class="sr-only" for="clip-input" data-i18n="clip_placeholder">Paste a link or note</label>
+          <textarea
+            id="clip-input"
+            rows="3"
+            placeholder="Paste a link, code snippet, or note..."
+            data-i18n-placeholder="clip_placeholder"
+            maxlength="65536"
+          ></textarea>
+          <div class="clip-composer-bar">
+            <span class="muted hint-desktop" data-i18n="ctrl_enter_send">Ctrl+Enter to send</span>
+            <button type="submit" id="clip-submit" class="btn btn-primary btn-sm" data-i18n="send_note">Send note</button>
+          </div>
+        </form>
+
+        <div id="clips-container" class="sheet">
+          <div id="clips-empty" class="empty-state">
+            <p data-i18n="clips_empty_title">Clipboard is empty.</p>
+            <p class="muted" data-i18n="clips_empty_sub">Send a link or short note above to copy it from another device.</p>
+          </div>
+          <ul id="clips-list" class="item-list" hidden></ul>
+        </div>
+      </section>
+    </div>
+
+    <!-- Mobile bottom tab bar (< 920px): Files | Center QR FAB | Clipboard -->
+    <nav id="mobile-nav" class="mobile-nav" aria-label="Primary sections">
+      <button type="button" class="mobile-tab is-active" data-target="tab-files">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+          <polyline points="14 2 14 8 20 8"/>
+        </svg>
+        <span data-i18n="tab_files">Files</span>
+        <span id="mobile-files-badge" class="tab-badge" hidden>0</span>
+      </button>
+
+      <div class="mobile-fab-slot">
+        <button type="button" id="mobile-pair-fab" class="mobile-pair-fab" aria-label="Pair a device" title="Pair a device" data-i18n-title="pair_dialog_title">
+          <svg class="icon icon-fab" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="3" width="7" height="7" rx="1"/>
+            <rect x="14" y="3" width="7" height="7" rx="1"/>
+            <rect x="3" y="14" width="7" height="7" rx="1"/>
+            <path d="M14 14h3v3h-3zm4 4h3v3h-3zm-4 3h2"/>
+          </svg>
+        </button>
+      </div>
+
+      <button type="button" class="mobile-tab" data-target="tab-clipboard">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="8" y="2" width="8" height="4" rx="1"/>
+          <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/>
+        </svg>
+        <span data-i18n="tab_clipboard">Clipboard</span>
+        <span id="mobile-clips-badge" class="tab-badge" hidden>0</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Pair device dialog (opened from center FAB or desktop Pair button) -->
+  <dialog id="pair-dialog" class="modal-dialog" aria-labelledby="pair-heading">
+    <div class="modal-head">
+      <h2 id="pair-heading" data-i18n="pair_dialog_title">Pair a device</h2>
+      <div class="modal-head-actions">
+        <button type="button" id="rotate-pair-btn" class="btn btn-ghost btn-sm" hidden data-i18n="new_code">New code</button>
+        <button type="button" id="pair-close-btn" class="btn btn-ghost btn-sm" data-i18n="close">Close</button>
+      </div>
+    </div>
+
+    <div class="modal-body pair-sheet">
+      <div id="pair-net-banner" class="net-warning-card" hidden>
+        <p data-i18n="net_off_desc">Wi-Fi and Hotspot are both off. Turn one on to share files nearby.</p>
+        <div class="net-warning-actions">
+          <button type="button" id="pair-open-wifi-btn" class="btn btn-primary btn-xs" data-i18n="open_wifi">Turn on Wi-Fi</button>
+          <button type="button" id="pair-open-hotspot-btn" class="btn btn-xs" data-i18n="open_hotspot">Hotspot</button>
+        </div>
+      </div>
+
+      <div class="net-picker-bar">
+        <div id="net-picker" class="net-picker" role="tablist" aria-label="Network interface"></div>
+        <button type="button" id="refresh-nets-btn" class="btn btn-icon btn-xs" title="Refresh networks" aria-label="Refresh networks">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+            <path d="M3 3v5h5"/>
+            <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/>
+            <path d="M16 16h5v5"/>
+          </svg>
+        </button>
+      </div>
+
+      <div class="qr-layout">
+        <div class="qr-wrap">
+          <div id="qr-frame" class="qr-frame" aria-label="QR code for pairing">
+            <div class="skeleton-box"></div>
+          </div>
+          <div id="qr-offline-overlay" class="qr-offline-overlay" hidden>
+            <span data-i18n="qr_offline_hint">Turn on Wi-Fi or Hotspot to generate a scannable QR</span>
+          </div>
+        </div>
+        <div class="pair-details">
+          <p class="pair-instruction" data-i18n="pair_instruction">Scan this code on the same Wi-Fi network.</p>
+
+          <div class="data-row">
+            <span class="data-label" data-i18n="address">Address</span>
+            <div class="data-value-group">
+              <code id="lan-url-text" class="mono">...</code>
+              <button type="button" id="copy-url-btn" class="btn btn-ghost btn-xs" data-i18n="copy">Copy</button>
+            </div>
+          </div>
+
+          <div class="data-row">
+            <span class="data-label">PIN</span>
+            <div class="data-value-group">
+              <code id="pair-pin-text" class="mono pin-code">--- ---</code>
+              <button type="button" id="copy-pin-btn" class="btn btn-ghost btn-xs" data-i18n="copy">Copy</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="peers-block">
+        <div class="peers-head">
+          <h3 data-i18n="paired_devices">Paired devices</h3>
+          <span id="peers-count" class="count-badge">0</span>
+        </div>
+        <ul id="peers-list" class="peers-list"></ul>
+      </div>
+
+      <form id="connect-host-form" class="connect-host-block">
+        <label for="connect-host-input" data-i18n="connect_another">Connect to another SoftDrop</label>
+        <div class="connect-host-row">
+          <input
+            id="connect-host-input"
+            type="text"
+            placeholder="192.168.1.17:5331"
+            autocomplete="off"
+            spellcheck="false"
+          >
+          <button type="submit" class="btn btn-sm" data-i18n="open">Open</button>
+        </div>
+      </form>
+    </div>
+  </dialog>
+
+  <!-- Device profile dialog (opened from SoftDrop menu -> This device) -->
+  <dialog id="profile-dialog" class="modal-dialog modal-dialog-sm" aria-labelledby="profile-heading">
+    <div class="modal-head">
+      <h2 id="profile-heading" data-i18n="device_profile">This device</h2>
+      <button type="button" id="profile-close-btn" class="btn btn-ghost btn-sm" data-i18n="close">Close</button>
+    </div>
+
+    <form id="profile-form" class="modal-body profile-body">
+      <div class="profile-avatar-row">
+        <div id="profile-avatar-preview" class="avatar-circle avatar-lg" aria-hidden="true">D</div>
+        <div class="profile-avatar-actions">
+          <button type="button" id="profile-pick-photo-btn" class="btn btn-sm" data-i18n="choose_photo">Choose photo</button>
+          <button type="button" id="profile-remove-photo-btn" class="btn btn-ghost btn-sm" hidden data-i18n="remove_photo">Remove photo</button>
+          <input id="profile-photo-input" type="file" accept="image/*" hidden>
+        </div>
+      </div>
+
+      <label class="field">
+        <span data-i18n="device_name">Device name</span>
+        <input id="profile-name-input" type="text" maxlength="48" placeholder="e.g. Pixel 8" data-i18n-placeholder="device_name_ph" required>
+      </label>
+
+      <div class="confirm-actions">
+        <button type="button" id="profile-cancel-btn" class="btn btn-sm" data-i18n="cancel">Cancel</button>
+        <button type="submit" id="profile-save-btn" class="btn btn-primary btn-sm" data-i18n="save">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Settings dialog (opened from SoftDrop menu) -->
+  <dialog id="settings-dialog" class="modal-dialog" aria-labelledby="settings-heading">
+    <div class="modal-head">
+      <h2 id="settings-heading" data-i18n="settings">Settings</h2>
+      <button type="button" id="settings-close-btn" class="btn btn-ghost btn-sm" data-i18n="close">Close</button>
+    </div>
+
+    <div class="modal-body settings-sheet">
+      <div class="settings-group">
+        <span class="settings-label" data-i18n="save_location">Save location</span>
+        <code id="settings-save-path" class="mono settings-path">Default browser Downloads</code>
+
+        <div id="storage-volumes" class="volume-list" hidden></div>
+
+        <label id="ask-every-time-row" class="toggle-row" hidden>
+          <input type="checkbox" id="ask-every-time-toggle">
+          <span class="toggle-copy">
+            <strong data-i18n="ask_every_time">Ask where to save every time</strong>
+            <span id="ask-every-time-hint" class="muted" data-i18n="ask_every_time_hint_android">Pick Internal storage or SD card each time you download.</span>
+          </span>
+        </label>
+
+        <label id="auto-download-row" class="toggle-row">
+          <input type="checkbox" id="auto-download-toggle">
+          <span class="toggle-copy">
+            <strong data-i18n="auto_download">Auto-download incoming files</strong>
+            <span class="muted" data-i18n="auto_download_hint">Automatically save new files sent by other devices to your default folder.</span>
+          </span>
+        </label>
+
+        <div class="settings-folder-actions">
+          <button type="button" id="change-folder-btn" class="btn btn-primary btn-sm" hidden data-i18n="choose_default_folder">Choose default folder</button>
+          <button type="button" id="reset-folder-btn" class="btn btn-ghost btn-sm" hidden data-i18n="reset">Reset</button>
+        </div>
+        <p id="sdcard-upload-hint" class="settings-note muted" hidden data-i18n="sdcard_hint">Pick any folder in Internal storage or on your SD card. You can also choose SD card files when uploading.</p>
+      </div>
+
+      <div class="settings-group">
+        <span class="settings-label" data-i18n="this_device">This device</span>
+        <div class="settings-inline-actions">
+          <span id="settings-device-name" class="muted">This device</span>
+          <button type="button" id="settings-rename-btn" class="btn btn-sm" data-i18n="edit_profile_short">Edit profile</button>
+        </div>
+      </div>
+
+      <div class="settings-group">
+        <details id="transfer-tuning-details" class="tuning-details">
+          <summary class="settings-label tuning-summary">
+            <span><span data-i18n="transfer_tuning">Transfer tuning</span> <span class="muted" data-i18n="advanced_tag">(advanced)</span></span>
+          </summary>
+          <div class="tuning-body">
+            <div class="preset-row" role="group" aria-label="Transfer presets">
+              <button type="button" id="preset-auto-btn" class="preset-btn is-selected" data-preset="auto" data-i18n="preset_auto">Auto</button>
+              <button type="button" id="preset-stable-btn" class="preset-btn" data-preset="stable" data-i18n="preset_stable">Stable</button>
+              <button type="button" id="preset-fast-btn" class="preset-btn" data-preset="fast" data-i18n="preset_fast">Fast LAN</button>
+            </div>
+
+            <div class="tuning-stack">
+              <div class="tuning-field">
+                <span data-i18n="cfg_chunk_label">Upload chunk size</span>
+                <div class="seg-row" role="group" aria-label="Upload chunk size">
+                  <button type="button" class="seg-btn is-selected" data-cfg="upload_chunk_mb" data-val="0" data-i18n="preset_auto">Auto</button>
+                  <button type="button" class="seg-btn" data-cfg="upload_chunk_mb" data-val="1">1 MB</button>
+                  <button type="button" class="seg-btn" data-cfg="upload_chunk_mb" data-val="2">2 MB</button>
+                  <button type="button" class="seg-btn" data-cfg="upload_chunk_mb" data-val="4">4 MB</button>
+                  <button type="button" class="seg-btn" data-cfg="upload_chunk_mb" data-val="8">8 MB</button>
+                </div>
+              </div>
+
+              <div class="tuning-field">
+                <span data-i18n="cfg_parallel_label">Parallel upload chunks</span>
+                <div class="seg-row" role="group" aria-label="Parallel upload chunks">
+                  <button type="button" class="seg-btn" data-cfg="upload_parallel" data-val="1">1</button>
+                  <button type="button" class="seg-btn" data-cfg="upload_parallel" data-val="2">2</button>
+                  <button type="button" class="seg-btn" data-cfg="upload_parallel" data-val="3">3</button>
+                  <button type="button" class="seg-btn is-selected" data-cfg="upload_parallel" data-val="4">4</button>
+                  <button type="button" class="seg-btn" data-cfg="upload_parallel" data-val="5">5</button>
+                  <button type="button" class="seg-btn" data-cfg="upload_parallel" data-val="6">6</button>
+                </div>
+              </div>
+
+              <div class="tuning-field">
+                <span data-i18n="cfg_retries_label">Retries on Wi-Fi drop</span>
+                <div class="seg-row" role="group" aria-label="Retries on Wi-Fi drop">
+                  <button type="button" class="seg-btn" data-cfg="max_retries" data-val="3">3×</button>
+                  <button type="button" class="seg-btn is-selected" data-cfg="max_retries" data-val="6">6×</button>
+                  <button type="button" class="seg-btn" data-cfg="max_retries" data-val="10">10×</button>
+                </div>
+              </div>
+
+              <div class="tuning-field">
+                <span data-i18n="cfg_dl_parallel_label">Simultaneous downloads</span>
+                <div class="seg-row" role="group" aria-label="Simultaneous downloads">
+                  <button type="button" class="seg-btn is-selected" data-cfg="download_parallel" data-val="1">1</button>
+                  <button type="button" class="seg-btn" data-cfg="download_parallel" data-val="2">2</button>
+                  <button type="button" class="seg-btn" data-cfg="download_parallel" data-val="3">3</button>
+                </div>
+              </div>
+            </div>
+
+            <p id="cfg-ram-note" class="ram-note mono">Estimated RAM buffer: ~16 MB</p>
+          </div>
+        </details>
+      </div>
+
+      <div class="settings-group">
+        <span class="settings-label" data-i18n="connection_info">Connection info</span>
+        <dl class="diag-list mono">
+          <div><dt data-i18n="version">Version</dt><dd id="diag-version">0.4.0</dd></div>
+          <div><dt>Platform</dt><dd id="diag-platform">web</dd></div>
+          <div><dt>Mode</dt><dd id="diag-mode">web</dd></div>
+          <div><dt>Host</dt><dd id="diag-target">local</dd></div>
+        </dl>
+      </div>
+
+      <div class="settings-group about-group">
+        <span class="settings-label" data-i18n="about_heading">About</span>
+        <div class="about-card">
+          <div class="about-brand">
+            <img class="brand-mark" src="/icon.png" alt="" width="32" height="32">
+            <div class="about-brand-copy">
+              <strong>SoftDrop <span id="about-version" class="mono muted">v0.4.0</span></strong>
+              <span class="muted" data-i18n="about_credit">Made by shofawi</span>
+            </div>
+          </div>
+          <p class="about-desc muted" data-i18n="about_desc">Send files and clipboard notes over local Wi-Fi. Install it on one device, and anyone else on the same network can join from a browser or QR code.</p>
+          <a
+            id="about-github-link"
+            class="about-link"
+            href="https://github.com/shofawi/SoftDrop"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"/>
+            </svg>
+            <span class="mono">github.com/shofawi/SoftDrop</span>
+            <svg class="icon icon-xs about-link-ext" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>
+              <polyline points="15 3 21 3 21 9"/>
+              <line x1="10" y1="14" x2="21" y2="3"/>
+            </svg>
+          </a>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Clear all files confirmation dialog -->
+  <dialog id="clear-files-dialog" class="modal-dialog modal-dialog-sm" aria-labelledby="clear-files-title">
+    <div class="modal-head">
+      <h2 id="clear-files-title" data-i18n="clear_files_title">Clear all shared files?</h2>
+      <button type="button" id="clear-files-close-btn" class="btn btn-ghost btn-sm" data-i18n="close">Close</button>
+    </div>
+    <div class="modal-body confirm-body">
+      <p class="muted" data-i18n="clear_files_desc">This removes every file from this SoftDrop session. Files you already downloaded stay saved on your device.</p>
+      <div class="confirm-actions">
+        <button type="button" id="clear-files-cancel-btn" class="btn btn-sm" data-i18n="cancel">Cancel</button>
+        <button type="button" id="clear-files-confirm-btn" class="btn btn-danger btn-sm" data-i18n="clear_files_confirm">Clear all</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Switch mode confirmation dialog -->
+  <dialog id="switch-mode-dialog" class="modal-dialog modal-dialog-sm" aria-labelledby="switch-mode-title">
+    <div class="modal-head">
+      <h2 id="switch-mode-title" data-i18n="switch_mode_title">Switch mode?</h2>
+      <button type="button" id="switch-mode-close-btn" class="btn btn-ghost btn-sm" data-i18n="close">Close</button>
+    </div>
+
+    <div class="modal-body confirm-body">
+      <p id="switch-mode-desc" class="muted" data-i18n="switch_mode_desc">Switching mode disconnects this session and returns to the Host or Client chooser. Files already saved stay intact.</p>
+      <div id="switch-mode-active-warn" class="inline-alert" role="alert" hidden data-i18n="switch_mode_warn">
+        A transfer is currently running. Switching mode now will cancel active uploads or downloads.
+      </div>
+      <div class="confirm-actions">
+        <button type="button" id="switch-mode-cancel-btn" class="btn btn-sm" data-i18n="stay_here">Stay here</button>
+        <button type="button" id="switch-mode-confirm-btn" class="btn btn-primary btn-sm" data-i18n="switch_mode">Switch mode</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Installed Android apps dialog -->
+  <dialog id="apps-dialog" class="modal-dialog" aria-labelledby="apps-dialog-title">
+    <div class="modal-head">
+      <h2 id="apps-dialog-title" data-i18n="send_installed_apps">Send installed apps</h2>
+      <button type="button" id="apps-close-btn" class="btn btn-ghost btn-sm" data-i18n="close">Close</button>
+    </div>
+
+    <div class="modal-body apps-sheet">
+      <div class="apps-toolbar">
+        <input
+          id="apps-search"
+          type="search"
+          placeholder="Search installed apps..."
+          data-i18n-placeholder="search_apps_ph"
+          autocomplete="off"
+          spellcheck="false"
+        >
+        <label class="apps-system-toggle">
+          <input type="checkbox" id="apps-show-system">
+          <span data-i18n="show_system_apps">Show system apps</span>
+        </label>
+      </div>
+      <p id="apps-status" class="apps-status muted" data-i18n="loading_apps">Loading installed apps...</p>
+      <ul id="apps-list" class="apps-list" hidden></ul>
+      <div class="apps-footer">
+        <span id="apps-selected-label" class="muted" data-i18n="select_apps_hint">Tap apps to select</span>
+        <button type="button" id="apps-send-selected-btn" class="btn btn-primary btn-sm" disabled data-i18n="send_selected">Send selected</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- In-app file preview dialog -->
+  <dialog id="preview-dialog" class="preview-dialog" aria-labelledby="preview-title">
+    <div class="preview-head">
+      <div class="preview-meta">
+        <h3 id="preview-title" data-i18n="file_preview">File preview</h3>
+        <span id="preview-sub" class="muted mono"></span>
+      </div>
+      <div class="preview-actions">
+        <a id="preview-download" class="btn btn-primary btn-sm" download data-i18n="download">Download</a>
+        <button type="button" id="preview-close" class="btn btn-ghost btn-sm" data-i18n="close">Close</button>
+      </div>
+    </div>
+    <div id="preview-body" class="preview-body"></div>
+  </dialog>
+
+  <div id="toast-region" class="toast-region" role="status" aria-live="polite"></div>
+
+  <script src="/app.js" defer></script>
+</body>
+</html>
